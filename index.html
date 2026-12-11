@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kinoabend</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0b16;--card:#1a1526;--ink:#f4f0fa;--mute:#a79fb8;--acc:#e63946}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--acc) 35%,transparent),transparent 70%),var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:28px 18px 48px}
+main{width:100%;max-width:440px}
+.ticket{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px #0008}
+.top{padding:26px 24px 20px;background:linear-gradient(160deg,var(--acc),color-mix(in srgb,var(--acc) 40%,#000))}
+.kicker{font-size:13px;font-weight:600;opacity:.85}
+h1{font:400 clamp(44px,13vw,64px)/.95 "Bebas Neue",Impact,sans-serif;letter-spacing:.5px;margin-top:6px}
+.meta{font-size:14px;opacity:.9;margin-top:6px}
+.perf{height:0;border-top:2px dashed #ffffff30;margin:0 18px;position:relative}
+.perf:before,.perf:after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.perf:before{left:-30px}.perf:after{right:-30px}
+.body{padding:22px 24px 26px}
+.msg{font-size:17px}
+.from{color:var(--mute);font-size:14px;margin-top:10px}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:12px;font:700 16px Inter,sans-serif;margin-top:14px;cursor:pointer;text-align:center;text-decoration:none;padding:15px}
+.primary{background:var(--acc);color:#fff}
+.ghost{background:#ffffff12;color:var(--ink)}
+.btn:disabled{opacity:.6;cursor:default}
+.stars{display:flex;gap:6px;justify-content:center;margin-top:10px}
+.stars button{background:none;border:0;font-size:38px;line-height:1;color:#ffffff30;cursor:pointer;padding:4px;min-width:44px;min-height:44px}
+.stars button.on{color:#ffc93c}
+h2{font-size:15px;font-weight:800;margin-top:26px}
+.hint{color:var(--mute);font-size:14px;text-align:center;margin-top:8px;min-height:1.4em}
+.shelf{display:flex;gap:6px;margin-top:22px}
+.shelf span{flex:1;height:8px;border-radius:4px;background:#ffffff18}
+.shelf span.on{background:var(--acc)}
+.count{color:var(--mute);font-size:13px;margin-top:8px;text-align:center}
+.list a{display:block;color:var(--ink);text-decoration:none;padding:12px 0;border-bottom:1px solid #ffffff14}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+{
+/* ====== EINSTELLUNGEN ====== */
+const TOPIC = "kino-9e327e059e";      // ntfy-Kanal, genau diesen in der ntfy-App abonnieren
+const FREUND = "Dein Kumpel";         // Name deines Kumpels für die Push-Nachricht
+const VON = "dein Kumpel, der dir seine Blu-rays vermacht";
+
+const FILME = {
+  red2: {t:"RED 2", j:2013, c:"#c1121f", lb:"https://letterboxd.com/imdb/tt1821694/",
+    m:"Rentner mit Raketenwerfer, die zweite Runde. Bruce Willis will eigentlich nur ein ruhiges Leben, aber Malkovich hat da andere Pläne. Achte auf Helen Mirren: Die Frau hält ein Maschinengewehr eleganter als andere eine Teetasse."},
+  "2guns": {t:"2 Guns", j:2013, c:"#d97706", lb:"https://letterboxd.com/film/2-guns/",
+    m:"Denzel und Wahlberg als zwei Undercover-Typen, die sich gegenseitig nicht über den Weg trauen, und beide haben damit recht. Perfekt für ein Bier und null Nachdenken."},
+  homefront: {t:"Homefront", j:2013, c:"#2a9d8f", lb:"https://letterboxd.com/film/homefront/",
+    m:"Jason Statham zieht als Ex-Cop aufs Land, um endlich seine Ruhe zu haben. Kleiner Spoiler: Die kriegt er nicht. Fun Fact: Das Drehbuch hat Sylvester Stallone geschrieben."},
+  brick: {t:"Brick Mansions", j:2014, c:"#7b2cbf", lb:"https://letterboxd.com/film/brick-mansions/",
+    m:"Paul Walker und David Belle, einer der Erfinder von Parkour. Die Verfolgungsjagden über die Dächer sind echte Handarbeit. Einer von Paul Walkers letzten Filmen, also mit Respekt gucken."},
+  brueder: {t:"4 Brüder", j:2005, c:"#1d4ed8", lb:"https://letterboxd.com/film/four-brothers/",
+    m:"Der Klassiker im Paket: vier Brüder, Detroit im Schnee und ein Wahlberg, der Ärger sucht. Wenn du nur einen zuerst guckst, dann den hier."}
+};
+/* =========================== */
+
+const app = document.getElementById("app");
+const q = new URLSearchParams(location.search);
+const id = q.get("f");
+const S = {get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
+           set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// ?ich=1 einmal auf deinem eigenen Handy öffnen -> deine Tests lösen keine Push-Nachricht aus
+if (q.get("ich")==="1") S.set("ich",true);
+if (q.get("ich")==="0") S.set("ich",false);
+const ich = S.get("ich",false);
+
+function ping(text){
+  if (ich) return Promise.resolve();
+  return fetch("https://ntfy.sh/"+TOPIC,{method:"POST",body:text}).catch(()=>{});
+}
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const f = FILME[id];
+if (!f) {
+  app.innerHTML = `<div class="ticket"><div class="top"><div class="kicker">Kinoabend</div><h1>Fünf Filme</h1></div><div class="perf"></div>
+  <div class="body list">${Object.entries(FILME).map(([k,v])=>`<a href="?f=${k}">${esc(v.t)} <span style="color:var(--mute)">(${v.j})</span></a>`).join("")}</div></div>`;
+} else {
+  document.documentElement.style.setProperty("--acc", f.c);
+  document.title = f.t + " · Kinoabend";
+  const seen = S.get("seen",[]); if(!seen.includes(id)){seen.push(id);S.set("seen",seen)}
+  const n = Object.keys(FILME).length;
+  const rated = S.get("rate_"+id,0);
+
+  app.innerHTML = `<div class="ticket">
+    <div class="top"><div class="kicker">Ticket ${Object.keys(FILME).indexOf(id)+1} von ${n}</div><h1>${esc(f.t)}</h1><div class="meta">${f.j} · Blu-ray</div></div>
+    <div class="perf"></div>
+    <div class="body">
+      <p class="msg">${esc(f.m)}</p>
+      <p class="from">– ${esc(VON)}</p>
+      <button class="btn primary" id="go">Ich schau ihn jetzt 🍿</button>
+      <h2>Schon geguckt? Wie fandest du ihn?</h2>
+      <div class="stars" id="stars">${[1,2,3,4,5].map(i=>`<button aria-label="${i} Sterne" data-v="${i}" class="${i<=rated?"on":""}">★</button>`).join("")}</div>
+      <p class="hint" id="hint">${rated?"Deine Wertung: "+rated+"/5":""}</p>
+      <a class="btn ghost" href="${f.lb}" rel="noopener">Auf Letterboxd loggen</a>
+      <div class="shelf">${Object.keys(FILME).map(k=>`<span class="${seen.includes(k)?"on":""}"></span>`).join("")}</div>
+      <p class="count">${seen.length} von ${n} Filmen entdeckt</p>
+    </div></div>`;
+
+  ping(`📀 ${FREUND} hat „${f.t}“ gescannt`);
+
+  const go = document.getElementById("go");
+  go.addEventListener("click",()=>{
+    ping(`🍿 Läuft gerade: „${f.t}“`);
+    go.textContent="Viel Spaß! 🎬"; go.disabled=true;
+  });
+  const stars = document.getElementById("stars"), hint = document.getElementById("hint");
+  stars.addEventListener("click",e=>{
+    const b = e.target.closest("button"); if(!b) return;
+    const v = +b.dataset.v; S.set("rate_"+id,v);
+    [...stars.children].forEach((s,i)=>s.classList.toggle("on",i<v));
+    hint.textContent = "Danke! Deine Wertung: "+v+"/5";
+    ping(`⭐ „${f.t}“: ${"★".repeat(v)}${"☆".repeat(5-v)} (${v}/5)`);
+  });
+}
+}
+</script>
+</body>
+</html>
